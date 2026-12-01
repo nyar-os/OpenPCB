@@ -19,7 +19,7 @@ use geometry_planar::{
 use serde_json::{Value, json};
 
 use crate::{
-    ServiceError, argument,
+    ServiceError, ServiceErrorCode, argument,
     board::{Board, LayerKind, RouteOptions, RouteStyle, Track, Via},
 };
 
@@ -584,7 +584,7 @@ fn validate_layers(board: &Board, layers: &[String]) -> Result<(), ServiceError>
             return Err(argument(format!("layer `{id}` is not a copper layer")));
         }
         if layer.locked {
-            return Err(ServiceError::new("board/layer-locked", format!("layer `{id}` is locked")));
+            return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{id}` is locked")));
         }
     }
     Ok(())

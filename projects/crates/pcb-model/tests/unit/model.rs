@@ -360,7 +360,7 @@ fn create_starts_with_the_default_stackup_and_passes_inspection() {
     assert_eq!(codes(&partial), Vec::<&str>::new());
 
     let unknown = inspect(handle, Some(vec!["nope".to_string()])).expect_err("an unknown check is rejected");
-    assert_eq!(unknown.code, "session/argument-invalid");
+    assert_eq!(unknown.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -399,7 +399,7 @@ fn round_trip_preserves_objects_and_revision() {
     assert_eq!(inspected["passed"], true);
 
     close(reopened_handle).expect("the reopened board closes");
-    assert_eq!(summary(reopened_handle).expect_err("the handle is released").code, "board/not-found");
+    assert_eq!(summary(reopened_handle).expect_err("the handle is released").code(), "board/not-found");
 }
 
 #[test]
@@ -432,7 +432,7 @@ fn copper_zones_persist_and_write_gerber_regions() {
         },
     )
     .expect_err("a zone needs a copper layer");
-    assert_eq!(silk.code, "session/argument-invalid");
+    assert_eq!(silk.code(), "session/argument-invalid");
 
     let flat = add_zone(
         handle,
@@ -444,7 +444,7 @@ fn copper_zones_persist_and_write_gerber_regions() {
         },
     )
     .expect_err("a zone must enclose an area");
-    assert_eq!(flat.code, "session/argument-invalid");
+    assert_eq!(flat.code(), "session/argument-invalid");
 
     save(handle, &path, false).expect("the board saves");
     close(handle).expect("the board closes");
@@ -706,7 +706,7 @@ fn zone_grid_fill_hatches_gerber_preview_and_validates_parameters() {
         },
     )
     .expect_err("an unknown fill style is rejected");
-    assert_eq!(unknown.code, "session/argument-invalid");
+    assert_eq!(unknown.code(), "session/argument-invalid");
 
     let wide = add_zone(
         handle,
@@ -720,7 +720,7 @@ fn zone_grid_fill_hatches_gerber_preview_and_validates_parameters() {
         },
     )
     .expect_err("a hatch line must stay narrower than the spacing");
-    assert_eq!(wide.code, "session/argument-invalid");
+    assert_eq!(wide.code(), "session/argument-invalid");
 
     let solid_grid = add_zone(
         handle,
@@ -733,7 +733,7 @@ fn zone_grid_fill_hatches_gerber_preview_and_validates_parameters() {
         },
     )
     .expect_err("hatch parameters need a grid fill");
-    assert_eq!(solid_grid.code, "session/argument-invalid");
+    assert_eq!(solid_grid.code(), "session/argument-invalid");
     assert_eq!(summary(handle).expect("the board is listed")["counts"]["zones"], 0, "rejected requests add nothing");
 
     let added = add_zone(
@@ -828,10 +828,10 @@ fn slots_persist_and_write_excellon_g85_segments() {
 
     let flat = add_slot(handle, AddSlotRequest { net: None, from: [0.0, 0.0], to: [0.0, 0.0], width: 0.5 })
         .expect_err("a slot needs a length");
-    assert_eq!(flat.code, "session/argument-invalid");
+    assert_eq!(flat.code(), "session/argument-invalid");
     let narrow = add_slot(handle, AddSlotRequest { net: None, from: [0.0, 0.0], to: [1.0, 0.0], width: 0.0 })
         .expect_err("a slot needs a width");
-    assert_eq!(narrow.code, "session/argument-invalid");
+    assert_eq!(narrow.code(), "session/argument-invalid");
 
     save(handle, &path, false).expect("the board saves");
     close(handle).expect("the board closes");
@@ -1288,10 +1288,10 @@ fn stencil_honours_rules_and_waivers() {
 
     let zero_thickness = set_rules(handle, SetRulesRequest { stencil_thickness: Some(0.0), ..Default::default() })
         .expect_err("a zero thickness is rejected");
-    assert_eq!(zero_thickness.code, "session/argument-invalid");
+    assert_eq!(zero_thickness.code(), "session/argument-invalid");
     let negative_ratio = set_rules(handle, SetRulesRequest { stencil_aspect_ratio: Some(-1.0), ..Default::default() })
         .expect_err("a negative ratio is rejected");
-    assert_eq!(negative_ratio.code, "session/argument-invalid");
+    assert_eq!(negative_ratio.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -1458,13 +1458,13 @@ fn panelization_places_tooling_holes_in_the_rail_and_reports_breakaway() {
 
     let no_rail =
         panelize(handle, PanelizeRequest { rail: None, ..request(Some(2.0), None) }).expect_err("a tooling hole needs a rail");
-    assert_eq!(no_rail.code, "session/argument-invalid");
+    assert_eq!(no_rail.code(), "session/argument-invalid");
     let too_big = panelize(handle, request(Some(8.0), None)).expect_err("the hole must fit inside the rail");
-    assert_eq!(too_big.code, "session/argument-invalid");
+    assert_eq!(too_big.code(), "session/argument-invalid");
     let too_close = panelize(handle, request(Some(2.0), Some(0.5))).expect_err("the inset must clear the hole radius");
-    assert_eq!(too_close.code, "session/argument-invalid");
+    assert_eq!(too_close.code(), "session/argument-invalid");
     let zero = panelize(handle, request(Some(0.0), None)).expect_err("a zero diameter is rejected");
-    assert_eq!(zero.code, "session/argument-invalid");
+    assert_eq!(zero.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -1485,18 +1485,18 @@ fn panelization_rejects_an_absent_outline_and_invalid_tabs() {
     };
 
     let missing = panelize(handle, request(2, 1, None, 0.0)).expect_err("a board without an outline cannot be panelized");
-    assert_eq!(missing.code, "session/argument-invalid");
+    assert_eq!(missing.code(), "session/argument-invalid");
 
     set_outline(handle, SetOutlineRequest { from: [0.0, 0.0], to: [100.0, 80.0] }).expect("the outline is set");
 
     let empty = panelize(handle, request(0, 1, None, 0.0)).expect_err("an empty array is rejected");
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
 
     let tabs = panelize(handle, request(2, 1, Some("mouse-bite"), 0.0)).expect_err("tabs need a positive gap");
-    assert_eq!(tabs.code, "session/argument-invalid");
+    assert_eq!(tabs.code(), "session/argument-invalid");
 
     let style = panelize(handle, request(2, 1, Some("castellated"), 2.0)).expect_err("an unknown tab style is rejected");
-    assert_eq!(style.code, "session/argument-invalid");
+    assert_eq!(style.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -1568,7 +1568,7 @@ fn outline_geometry_rejects_broken_polygons_and_impossible_offsets() {
     let handle = created();
     let missing = outline_geometry(handle, OutlineGeometryRequest { points: None, offset: None })
         .expect_err("a board without an outline has nothing to measure");
-    assert_eq!(missing.code, "session/argument-invalid");
+    assert_eq!(missing.code(), "session/argument-invalid");
 
     set_outline(handle, SetOutlineRequest { from: [0.0, 0.0], to: [10.0, 10.0] }).expect("the outline is set");
     let stored = outline_geometry(handle, OutlineGeometryRequest { points: None, offset: None })
@@ -1580,21 +1580,21 @@ fn outline_geometry_rejects_broken_polygons_and_impossible_offsets() {
     let bowtie = vec![[0.0, 0.0], [10.0, 10.0], [10.0, 0.0], [0.0, 10.0]];
     let crossing = outline_geometry(handle, OutlineGeometryRequest { points: Some(bowtie), offset: None })
         .expect_err("a self-intersecting polygon is rejected");
-    assert_eq!(crossing.code, "session/argument-invalid");
+    assert_eq!(crossing.code(), "session/argument-invalid");
 
     let duplicate = outline_geometry(
         handle,
         OutlineGeometryRequest { points: Some(vec![[0.0, 0.0], [0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]), offset: None },
     )
     .expect_err("a repeated vertex is rejected");
-    assert_eq!(duplicate.code, "session/argument-invalid");
+    assert_eq!(duplicate.code(), "session/argument-invalid");
 
     let collapsed = outline_geometry(
         handle,
         OutlineGeometryRequest { points: Some(vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]), offset: Some(-6.0) },
     )
     .expect_err("an offset past the centre is rejected");
-    assert_eq!(collapsed.code, "session/argument-invalid");
+    assert_eq!(collapsed.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -1633,7 +1633,7 @@ fn net_classes_apply_clearance_and_width_targets() {
     assert_eq!(declared["object"]["id"], "netclass-1");
     let duplicate = add_net_class(handle, AddNetClassRequest { name: "Power".to_string(), ..Default::default() })
         .expect_err("class names are unique");
-    assert_eq!(duplicate.code, "session/argument-invalid");
+    assert_eq!(duplicate.code(), "session/argument-invalid");
 
     let assigned = assign_net_class(handle, AssignNetClassRequest { net: "VCC".to_string(), class: "Power".to_string() })
         .expect("the power net joins the class");
@@ -1642,7 +1642,7 @@ fn net_classes_apply_clearance_and_width_targets() {
         .expect("a class id also assigns");
     let missing = assign_net_class(handle, AssignNetClassRequest { net: "NOPE".to_string(), class: "Power".to_string() })
         .expect_err("an undeclared net cannot join a class");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
 
     let report = inspect(handle, Some(vec!["netclass".to_string(), "clearance".to_string()])).expect("the board is inspected");
     assert_eq!(report["passed"], false);
@@ -1702,7 +1702,7 @@ fn net_classes_update_partially_and_keep_assignments() {
 
     let empty = update_net_class(handle, UpdateNetClassRequest { id: "netclass-1".to_string(), ..Default::default() })
         .expect_err("an update needs one field");
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
     assert_eq!(revision(handle), before, "a rejected update writes nothing");
 
     let updated = update_net_class(
@@ -1728,31 +1728,31 @@ fn net_classes_update_partially_and_keep_assignments() {
         UpdateNetClassRequest { id: "netclass-1".to_string(), name: Some("Signal".to_string()), ..Default::default() },
     )
     .expect_err("class names stay unique");
-    assert_eq!(duplicate.code, "session/argument-invalid");
+    assert_eq!(duplicate.code(), "session/argument-invalid");
     let blank = update_net_class(
         handle,
         UpdateNetClassRequest { id: "netclass-1".to_string(), name: Some("   ".to_string()), ..Default::default() },
     )
     .expect_err("a blank name is rejected");
-    assert_eq!(blank.code, "session/argument-invalid");
+    assert_eq!(blank.code(), "session/argument-invalid");
     let zero = update_net_class(
         handle,
         UpdateNetClassRequest { id: "netclass-1".to_string(), width: Some(0.0), ..Default::default() },
     )
     .expect_err("a zero width is rejected");
-    assert_eq!(zero.code, "session/argument-invalid");
+    assert_eq!(zero.code(), "session/argument-invalid");
     let infinite = update_net_class(
         handle,
         UpdateNetClassRequest { id: "netclass-1".to_string(), clearance: Some(f64::INFINITY), ..Default::default() },
     )
     .expect_err("a non-finite clearance is rejected");
-    assert_eq!(infinite.code, "session/argument-invalid");
+    assert_eq!(infinite.code(), "session/argument-invalid");
     let missing = update_net_class(
         handle,
         UpdateNetClassRequest { id: "netclass-9".to_string(), width: Some(0.5), ..Default::default() },
     )
     .expect_err("the class must exist");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
     assert_eq!(revision(handle), before + 1, "each rejected update keeps the revision");
 
     save(handle, &path, false).expect("the board saves");
@@ -1803,10 +1803,10 @@ fn test_points_report_pad_and_via_probes() {
 
     let duplicate =
         add_test_point(handle, AddTestPointRequest { target: "via-1".to_string() }).expect_err("a target is declared once");
-    assert_eq!(duplicate.code, "session/argument-invalid");
+    assert_eq!(duplicate.code(), "session/argument-invalid");
     let missing =
         add_test_point(handle, AddTestPointRequest { target: "fp-9:1".to_string() }).expect_err("the target must exist");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
 
     let csv_path = directory.join("testpoints.csv");
     export(handle, "testpoints", &csv_path).expect("the report writes");
@@ -1870,7 +1870,7 @@ fn fiducials_are_managed_reported_and_undoable() {
     let deleted = delete_fiducial(handle, "fiducial-1").expect("the fiducial is deleted");
     assert_eq!(deleted["deleted"], "fiducial-1");
     let missing = delete_fiducial(handle, "fiducial-1").expect_err("the fiducial is gone");
-    assert_eq!(missing.code, "object/not-found");
+    assert_eq!(missing.code(), "object/not-found");
 
     save(handle, &path, false).expect("the board saves");
     close(handle).expect("the board closes");
@@ -1885,27 +1885,27 @@ fn fiducial_add_rejects_bad_layer_geometry_and_outline() {
     let no_outline =
         add_fiducial(handle, AddFiducialRequest { layer: "F.Fid".to_string(), at: [1.0, 1.0], diameter: 1.0, name: None })
             .expect_err("a fiducial needs an outline");
-    assert_eq!(no_outline.code, "session/argument-invalid");
+    assert_eq!(no_outline.code(), "session/argument-invalid");
     add_full_board(handle);
 
     let wrong_layer =
         add_fiducial(handle, AddFiducialRequest { layer: "F.Cu".to_string(), at: [10.0, 10.0], diameter: 1.0, name: None })
             .expect_err("only fiducial layers are accepted");
-    assert_eq!(wrong_layer.code, "session/argument-invalid");
+    assert_eq!(wrong_layer.code(), "session/argument-invalid");
     let zero_diameter =
         add_fiducial(handle, AddFiducialRequest { layer: "F.Fid".to_string(), at: [10.0, 10.0], diameter: 0.0, name: None })
             .expect_err("the diameter must be positive");
-    assert_eq!(zero_diameter.code, "session/argument-invalid");
+    assert_eq!(zero_diameter.code(), "session/argument-invalid");
     let outside =
         add_fiducial(handle, AddFiducialRequest { layer: "F.Fid".to_string(), at: [120.0, 40.0], diameter: 1.0, name: None })
             .expect_err("the centre must sit inside the outline");
-    assert_eq!(outside.code, "session/argument-invalid");
+    assert_eq!(outside.code(), "session/argument-invalid");
     let blank = add_fiducial(
         handle,
         AddFiducialRequest { layer: "F.Fid".to_string(), at: [10.0, 10.0], diameter: 1.0, name: Some(" ".to_string()) },
     )
     .expect_err("a name must not be blank");
-    assert_eq!(blank.code, "session/argument-invalid");
+    assert_eq!(blank.code(), "session/argument-invalid");
     assert_eq!(list_fiducials(handle).expect("the fiducials are listed")["count"], 0);
     close(handle).expect("the board closes");
 }
@@ -2073,13 +2073,13 @@ fn keepouts_reject_copper_on_their_layer() {
 
     let flat = add_keepout(handle, AddKeepoutRequest { layer: None, points: vec![[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]] })
         .expect_err("a keepout must enclose an area");
-    assert_eq!(flat.code, "session/argument-invalid");
+    assert_eq!(flat.code(), "session/argument-invalid");
     let silk = add_keepout(
         handle,
         AddKeepoutRequest { layer: Some("F.SilkS".to_string()), points: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]] },
     )
     .expect_err("a keepout needs a copper layer");
-    assert_eq!(silk.code, "session/argument-invalid");
+    assert_eq!(silk.code(), "session/argument-invalid");
 
     let report = inspect(handle, Some(vec!["keepout".to_string()])).expect("the board is inspected");
     assert_eq!(report["passed"], false);
@@ -2101,13 +2101,13 @@ fn keepouts_reject_copper_on_their_layer() {
     assert_eq!(resized["object"]["layer"], "*");
     let empty = update_keepout(handle, UpdateKeepoutRequest { id: "keepout-1".to_string(), ..Default::default() })
         .expect_err("an update needs a field");
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
     let unknown = update_keepout(
         handle,
         UpdateKeepoutRequest { id: "keepout-9".to_string(), layer: Some("*".to_string()), ..Default::default() },
     )
     .expect_err("an unknown keepout is rejected");
-    assert_eq!(unknown.code, "object/not-found");
+    assert_eq!(unknown.code(), "object/not-found");
     let keepouts = keepout_report(handle).expect("the keepout report is built");
     assert_eq!(keepouts["count"], 1);
     assert_eq!(keepouts["totalArea"], 100.0);
@@ -2135,14 +2135,14 @@ fn stitching_vias_follow_the_inset_outline() {
         AddStitchingRequest { net: "GND".to_string(), spacing: 20.0, inset: None, diameter: None, drill: None },
     )
     .expect_err("stitching needs an outline");
-    assert_eq!(no_outline.code, "session/argument-invalid");
+    assert_eq!(no_outline.code(), "session/argument-invalid");
     set_outline(handle, SetOutlineRequest { from: [0.0, 0.0], to: [100.0, 80.0] }).expect("the outline is set");
     let missing = stitch_vias(
         handle,
         AddStitchingRequest { net: "NOPE".to_string(), spacing: 20.0, inset: None, diameter: None, drill: None },
     )
     .expect_err("the net must be declared");
-    assert_eq!(missing.code, "session/argument-invalid");
+    assert_eq!(missing.code(), "session/argument-invalid");
 
     let first = stitch_vias(
         handle,
@@ -2168,7 +2168,7 @@ fn stitching_vias_follow_the_inset_outline() {
         AddStitchingRequest { net: "GND".to_string(), spacing: 20.0, inset: Some(1.0), diameter: Some(0.3), drill: Some(0.3) },
     )
     .expect_err("the drill must be smaller than the pad");
-    assert_eq!(invalid.code, "session/argument-invalid");
+    assert_eq!(invalid.code(), "session/argument-invalid");
 
     save(handle, &path, false).expect("the board saves");
     close(handle).expect("the board closes");
@@ -2184,7 +2184,7 @@ fn save_requires_overwrite_and_leaves_no_temp_file() {
     let handle = created();
     save(handle, &path, false).expect("the first save succeeds");
     let refused = save(handle, &path, false).expect_err("a second save needs overwrite");
-    assert_eq!(refused.code, "format/invalid");
+    assert_eq!(refused.code(), "format/invalid");
     save(handle, &path, true).expect("an overwrite succeeds");
     let names: Vec<String> = fs::read_dir(&directory.path)
         .expect("the temp directory is readable")
@@ -2232,10 +2232,10 @@ fn design_rules_are_editable_persistent_and_drive_solder_mask() {
     assert_eq!(updated["board"]["rules"]["solderMaskExpansion"], 0.1);
 
     let empty = set_rules(handle, SetRulesRequest::default()).expect_err("an empty update is rejected");
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
     let negative = set_rules(handle, SetRulesRequest { hole_to_edge: Some(-1.0), ..Default::default() })
         .expect_err("a negative rule is rejected");
-    assert_eq!(negative.code, "session/argument-invalid");
+    assert_eq!(negative.code(), "session/argument-invalid");
     assert_eq!(store::summary_of(handle).expect("the board is listed")["revision"], 2, "rejected edits keep the revision");
 
     add_footprint(
@@ -2289,7 +2289,7 @@ fn design_rules_are_editable_persistent_and_drive_solder_mask() {
     let invalid_path = directory.join("invalid-rules.opcb");
     fs::write(&invalid_path, serde_json::to_string(&Document::new(invalid)).expect("the document serializes"))
         .expect("the invalid document is written");
-    assert_eq!(open(&invalid_path).expect_err("a negative solder-mask rule is rejected").code, "format/invalid");
+    assert_eq!(open(&invalid_path).expect_err("a negative solder-mask rule is rejected").code(), "format/invalid");
 }
 
 #[test]
@@ -2388,7 +2388,7 @@ fn stackup_drives_impedance_and_width_conversion() {
         },
     )
     .expect_err("a board without a stackup cannot compute impedance");
-    assert_eq!(missing.code, "session/argument-invalid");
+    assert_eq!(missing.code(), "session/argument-invalid");
     let invalid = stackup_impedance(
         bare,
         ImpedanceRequest {
@@ -2401,7 +2401,7 @@ fn stackup_drives_impedance_and_width_conversion() {
         },
     )
     .expect_err("an unknown structure is rejected");
-    assert_eq!(invalid.code, "session/argument-invalid");
+    assert_eq!(invalid.code(), "session/argument-invalid");
     close(bare).expect("the bare board closes");
 }
 
@@ -2469,13 +2469,13 @@ fn impedance_table_rejects_empty_and_unreachable_targets() {
     };
 
     let empty = impedance_table(handle, request(Some(Vec::new()))).expect_err("an empty target list is rejected");
-    assert_eq!(empty.code, "session/argument-invalid");
+    assert_eq!(empty.code(), "session/argument-invalid");
 
     let unreachable = impedance_table(handle, request(Some(vec![1000.0]))).expect_err("an unreachable target is rejected");
-    assert_eq!(unreachable.code, "session/argument-invalid");
+    assert_eq!(unreachable.code(), "session/argument-invalid");
 
     let negative = impedance_table(handle, request(Some(vec![-50.0]))).expect_err("a negative target is rejected");
-    assert_eq!(negative.code, "session/argument-invalid");
+    assert_eq!(negative.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -2631,7 +2631,7 @@ fn impedance_report_requires_a_stackup_or_overrides() {
     .expect("the track is routed");
 
     let error = impedance_report(handle, ImpedanceReportRequest::default()).expect_err("a board without a stackup is rejected");
-    assert_eq!(error.code, "session/argument-invalid");
+    assert_eq!(error.code(), "session/argument-invalid");
 
     let report = impedance_report(
         handle,
@@ -2722,11 +2722,11 @@ fn differential_impedance_reports_modes_and_solves_width() {
     assert!(rows[0]["width"].as_f64().expect("a width") > rows[1]["width"].as_f64().expect("a width"));
 
     let missing = stackup_impedance(handle, request("diffMicrostrip", 0.15, None)).expect_err("a pair needs a gap");
-    assert_eq!(missing.code, "session/argument-invalid");
+    assert_eq!(missing.code(), "session/argument-invalid");
     let stray = stackup_impedance(handle, request("microstrip", 0.15, Some(0.2))).expect_err("a single trace takes no gap");
-    assert_eq!(stray.code, "session/argument-invalid");
+    assert_eq!(stray.code(), "session/argument-invalid");
     let zero_gap = stackup_impedance(handle, request("diffMicrostrip", 0.15, Some(0.0))).expect_err("a zero gap is rejected");
-    assert_eq!(zero_gap.code, "session/argument-invalid");
+    assert_eq!(zero_gap.code(), "session/argument-invalid");
     close(handle).expect("the board closes");
 }
 
@@ -2786,10 +2786,10 @@ fn waivers_and_severity_overrides_change_the_verdict_and_persist() {
         AddWaiverRequest { code: "drc/track-width-too-small".to_string(), object: Some("track-1".to_string()), reason: None },
     )
     .expect_err("the same code and object cannot be waived twice");
-    assert_eq!(duplicate.code, "object/duplicate");
+    assert_eq!(duplicate.code(), "object/duplicate");
     let bad = set_severity(handle, SetSeverityRequest { code: "drc/x".to_string(), severity: "fatal".to_string() })
         .expect_err("an unknown severity is rejected");
-    assert_eq!(bad.code, "session/argument-invalid");
+    assert_eq!(bad.code(), "session/argument-invalid");
 
     set_severity(handle, SetSeverityRequest { code: "drc/dangling-copper".to_string(), severity: "error".to_string() })
         .expect("a second override is stored");
@@ -2816,7 +2816,7 @@ fn waivers_and_severity_overrides_change_the_verdict_and_persist() {
     let invalid_path = directory.join("invalid-severity.opcb");
     fs::write(&invalid_path, serde_json::to_string(&Document::new(invalid)).expect("the document serializes"))
         .expect("the invalid document is written");
-    assert_eq!(open(&invalid_path).expect_err("an unknown persisted severity is rejected").code, "format/invalid");
+    assert_eq!(open(&invalid_path).expect_err("an unknown persisted severity is rejected").code(), "format/invalid");
 }
 
 #[test]
@@ -2843,21 +2843,21 @@ fn open_rejects_wrong_tag_version_and_broken_documents() {
     };
 
     let tag_path = write("tag.opcb", &Document { format: "other".to_string(), version: 1, document: board.clone() });
-    assert_eq!(open(&tag_path).expect_err("a wrong tag is rejected").code, "format/invalid");
+    assert_eq!(open(&tag_path).expect_err("a wrong tag is rejected").code(), "format/invalid");
 
     let version_path =
         write("version.opcb", &Document { format: "open-pcb-board".to_string(), version: 2, document: board.clone() });
-    assert_eq!(open(&version_path).expect_err("a newer version is rejected").code, "format/unsupported-version");
+    assert_eq!(open(&version_path).expect_err("a newer version is rejected").code(), "format/unsupported-version");
 
     let mut duplicate = board.clone();
     duplicate.footprints.push(duplicate.footprints[0].clone());
     let duplicate_path = write("duplicate.opcb", &Document::new(duplicate));
-    assert_eq!(open(&duplicate_path).expect_err("a duplicate reference is rejected").code, "format/invalid");
+    assert_eq!(open(&duplicate_path).expect_err("a duplicate reference is rejected").code(), "format/invalid");
 
     let mut missing_layer = board.clone();
     missing_layer.footprints[0].layer = "X.Cu".to_string();
     let missing_layer_path = write("layer.opcb", &Document::new(missing_layer));
-    assert_eq!(open(&missing_layer_path).expect_err("a missing layer is rejected").code, "format/invalid");
+    assert_eq!(open(&missing_layer_path).expect_err("a missing layer is rejected").code(), "format/invalid");
 
     let mut missing_net = board.clone();
     missing_net.footprints[0].pads.push(Pad {
@@ -2870,7 +2870,7 @@ fn open_rejects_wrong_tag_version_and_broken_documents() {
         drill: None,
     });
     let missing_net_path = write("net.opcb", &Document::new(missing_net));
-    assert_eq!(open(&missing_net_path).expect_err("an undeclared pad net is rejected").code, "format/invalid");
+    assert_eq!(open(&missing_net_path).expect_err("an undeclared pad net is rejected").code(), "format/invalid");
 
     let mut negative = board;
     negative.tracks.push(Track {
@@ -2883,12 +2883,12 @@ fn open_rejects_wrong_tag_version_and_broken_documents() {
         teardrop: false,
     });
     let negative_path = write("negative.opcb", &Document::new(negative));
-    assert_eq!(open(&negative_path).expect_err("a negative width is rejected").code, "format/invalid");
+    assert_eq!(open(&negative_path).expect_err("a negative width is rejected").code(), "format/invalid");
 
     let garbage = directory.join("garbage.opcb");
     fs::write(&garbage, "{not json").expect("garbage is written");
-    assert_eq!(open(&garbage).expect_err("garbage is rejected").code, "format/invalid");
-    assert_eq!(open(&directory.join("missing.opcb")).expect_err("a missing file is rejected").code, "format/invalid");
+    assert_eq!(open(&garbage).expect_err("garbage is rejected").code(), "format/invalid");
+    assert_eq!(open(&directory.join("missing.opcb")).expect_err("a missing file is rejected").code(), "format/invalid");
 }
 
 #[test]
@@ -3280,7 +3280,7 @@ fn exports_write_real_content_and_reject_unimplemented_targets() {
 
     let step = directory.join("blinker.step");
     let refused = export(handle, "step", &step).expect_err("STEP is not implemented");
-    assert_eq!(refused.code, "capability/not-implemented");
+    assert_eq!(refused.code(), "capability/not-implemented");
     assert!(!step.exists());
 
     close(handle).expect("the board closes");
@@ -3591,14 +3591,14 @@ fn gerber_rejects_a_board_without_outline_and_a_file_target() {
     let handle = created();
     let target = directory.join("gerber");
     let refused = export(handle, "gbr", &target).expect_err("Gerber needs an outline");
-    assert_eq!(refused.code, "format/invalid");
+    assert_eq!(refused.code(), "format/invalid");
     assert!(!target.exists());
 
     set_outline(handle, SetOutlineRequest { from: [0.0, 0.0], to: [50.0, 40.0] }).expect("the outline is set");
     let file = directory.join("not-a-directory.gbr");
     fs::write(&file, "occupied").expect("a file exists at the target");
     let refused = export(handle, "gbr", &file).expect_err("a file target is rejected");
-    assert_eq!(refused.code, "format/invalid");
+    assert_eq!(refused.code(), "format/invalid");
     close(handle).expect("the board closes");
 }
 
@@ -3630,7 +3630,7 @@ fn dxf_rejects_a_board_without_outline() {
     let handle = created();
     let path = directory.join("missing.dxf");
     let refused = export(handle, "dxf", &path).expect_err("DXF needs an outline");
-    assert_eq!(refused.code, "format/invalid");
+    assert_eq!(refused.code(), "format/invalid");
     assert!(!path.exists());
     close(handle).expect("the board closes");
 }
@@ -3797,7 +3797,7 @@ fn view_directory_exports_reject_a_file_target() {
         let file = directory.join(&format!("occupied-{format}.dir"));
         fs::write(&file, "occupied").expect("a file exists at the target");
         let refused = export(handle, format, &file).expect_err("a file target is rejected");
-        assert_eq!(refused.code, "format/invalid", "{format} rejects a file target");
+        assert_eq!(refused.code(), "format/invalid", "{format} rejects a file target");
     }
     close(handle).expect("the board closes");
 }
@@ -3882,7 +3882,7 @@ fn dxf_import_rejects_unreadable_content() {
         let path = directory.join(name);
         fs::write(&path, text).expect("the fixture is written");
         let refused = import(&path).expect_err("`{name}` is not a readable DXF");
-        assert_eq!(refused.code, "format/invalid", "{name} error code");
+        assert_eq!(refused.code(), "format/invalid", "{name} error code");
     }
     close(handle).expect("the board closes");
 }
@@ -4037,7 +4037,7 @@ fn editing_validates_arguments_and_tracks_revisions() {
     assert_eq!(net["object"]["id"], "net-1");
     assert_eq!(net["revision"], 2);
     assert_eq!(
-        add_net(handle, AddNetRequest { name: "VCC".to_string() }).expect_err("duplicates are rejected").code,
+        add_net(handle, AddNetRequest { name: "VCC".to_string() }).expect_err("duplicates are rejected").code(),
         "session/argument-invalid"
     );
 
@@ -4060,14 +4060,14 @@ fn editing_validates_arguments_and_tracks_revisions() {
 
     let duplicate = add_footprint(handle, AddFootprintRequest { reference: Some("U1".to_string()), ..Default::default() })
         .expect_err("duplicate references are rejected");
-    assert_eq!(duplicate.code, "session/argument-invalid");
+    assert_eq!(duplicate.code(), "session/argument-invalid");
 
     let bad_layer = add_track(
         handle,
         AddTrackRequest { net: None, layer: "X.Cu".to_string(), width: 0.25, from: [0.0, 0.0], to: [1.0, 0.0] },
     )
     .expect_err("unknown layers are rejected");
-    assert_eq!(bad_layer.code, "session/argument-invalid");
+    assert_eq!(bad_layer.code(), "session/argument-invalid");
 
     let bad_net = add_track(
         handle,
@@ -4080,7 +4080,7 @@ fn editing_validates_arguments_and_tracks_revisions() {
         },
     )
     .expect_err("undeclared nets are rejected");
-    assert_eq!(bad_net.code, "session/argument-invalid");
+    assert_eq!(bad_net.code(), "session/argument-invalid");
 
     let thin = add_track(
         handle,
@@ -4093,12 +4093,12 @@ fn editing_validates_arguments_and_tracks_revisions() {
         },
     )
     .expect_err("non-positive widths are rejected");
-    assert_eq!(thin.code, "session/argument-invalid");
+    assert_eq!(thin.code(), "session/argument-invalid");
 
     assert_eq!(
         add_via(handle, AddViaRequest { net: None, at: [0.0, 0.0], diameter: 0.6, drill: 0.0, ..Default::default() })
             .expect_err("a zero drill is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -4117,18 +4117,18 @@ fn editing_validates_arguments_and_tracks_revisions() {
 
     let deleted = delete_footprint(handle, "fp-1").expect("the footprint is deleted");
     assert_eq!(deleted["deleted"], "fp-1");
-    assert_eq!(delete_footprint(handle, "fp-1").expect_err("a missing id is reported").code, "object/not-found");
+    assert_eq!(delete_footprint(handle, "fp-1").expect_err("a missing id is reported").code(), "object/not-found");
 
-    assert_eq!(summary(999_999).expect_err("unknown handles are rejected").code, "board/not-found");
+    assert_eq!(summary(999_999).expect_err("unknown handles are rejected").code(), "board/not-found");
     close(handle).expect("the board closes");
-    assert_eq!(close(handle).expect_err("a closed handle is rejected").code, "board/not-found");
+    assert_eq!(close(handle).expect_err("a closed handle is rejected").code(), "board/not-found");
 }
 
 #[test]
 fn template_other_than_blank_is_not_implemented() {
     let error =
         create(CreateRequest { title: None, template: Some("blinker".to_string()) }).expect_err("templates are limited");
-    assert_eq!(error.code, "capability/not-implemented");
+    assert_eq!(error.code(), "capability/not-implemented");
 }
 
 #[test]
@@ -4146,12 +4146,12 @@ fn undo_and_redo_restore_snapshots_and_bump_revision() {
     assert_eq!(undone["board"]["revision"], 3, "an undo commits a new revision");
     assert_eq!(undone["board"]["canUndo"], false);
     assert_eq!(undone["board"]["canRedo"], true);
-    assert_eq!(undo(handle).expect_err("history is empty").code, "board/history-empty");
+    assert_eq!(undo(handle).expect_err("history is empty").code(), "board/history-empty");
 
     let redone = redo(handle).expect("the net addition is reapplied");
     assert_eq!(redone["board"]["counts"]["nets"], 1);
     assert_eq!(redone["board"]["revision"], 4);
-    assert_eq!(redo(handle).expect_err("redo is empty").code, "board/history-empty");
+    assert_eq!(redo(handle).expect_err("redo is empty").code(), "board/history-empty");
 
     let directory = TempDir::new();
     let path = directory.join("blinker.opcb");
@@ -4170,7 +4170,7 @@ fn history_is_bounded_to_the_last_thirty_two_edits() {
     for _ in 0..32 {
         undo(handle).expect("a bounded snapshot is restored");
     }
-    assert_eq!(undo(handle).expect_err("older snapshots are dropped").code, "board/history-empty");
+    assert_eq!(undo(handle).expect_err("older snapshots are dropped").code(), "board/history-empty");
     assert_eq!(summary(handle).expect("the board is open")["counts"]["nets"], 8);
     close(handle).expect("the board closes");
 }
@@ -4189,7 +4189,7 @@ fn layers_are_added_renamed_and_lock_edits() {
     assert_eq!(
         add_layer(handle, AddLayerRequest { name: "Inner1".to_string(), ..Default::default() })
             .expect_err("duplicates are rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -4226,10 +4226,10 @@ fn layers_are_added_renamed_and_lock_edits() {
             AddTrackRequest { net: None, layer: "Inner2".to_string(), width: 0.25, from: [0.0, 0.0], to: [1.0, 0.0] },
         )
         .expect_err("a locked layer rejects new tracks")
-        .code,
+        .code(),
         "board/layer-locked"
     );
-    assert_eq!(delete_track(handle, "track-1").expect_err("a locked layer rejects deletes").code, "board/layer-locked");
+    assert_eq!(delete_track(handle, "track-1").expect_err("a locked layer rejects deletes").code(), "board/layer-locked");
 
     update_layer(handle, UpdateLayerRequest { id: "Inner2".to_string(), locked: Some(false), ..Default::default() })
         .expect("the layer is unlocked");
@@ -4282,7 +4282,7 @@ fn footprint_moves_updates_and_track_and_via_deletion() {
     assert_eq!(
         move_footprint(handle, MoveFootprintRequest { id: "fp-404".to_string(), x: Some(1.0), ..Default::default() })
             .expect_err("a missing footprint is reported")
-            .code,
+            .code(),
         "object/not-found"
     );
 
@@ -4291,7 +4291,7 @@ fn footprint_moves_updates_and_track_and_via_deletion() {
     assert_eq!(
         move_footprint(handle, MoveFootprintRequest { id: "fp-1".to_string(), x: Some(1.0), ..Default::default() })
             .expect_err("a locked layer rejects moves")
-            .code,
+            .code(),
         "board/layer-locked"
     );
     assert_eq!(
@@ -4300,23 +4300,26 @@ fn footprint_moves_updates_and_track_and_via_deletion() {
             UpdateFootprintRequest { id: "fp-1".to_string(), value: Some("X".to_string()), ..Default::default() }
         )
         .expect_err("a locked layer rejects updates")
-        .code,
+        .code(),
         "board/layer-locked"
     );
-    assert_eq!(delete_footprint(handle, "fp-1").expect_err("a locked layer rejects deletes").code, "board/layer-locked");
+    assert_eq!(delete_footprint(handle, "fp-1").expect_err("a locked layer rejects deletes").code(), "board/layer-locked");
     assert_eq!(
         add_via(handle, AddViaRequest { net: None, at: [1.0, 1.0], diameter: 0.6, drill: 0.3, ..Default::default() })
             .expect_err("a locked copper layer rejects new vias")
-            .code,
+            .code(),
         "board/layer-locked"
     );
-    assert_eq!(delete_via(handle, "via-1").expect_err("a locked copper layer rejects via deletes").code, "board/layer-locked");
+    assert_eq!(
+        delete_via(handle, "via-1").expect_err("a locked copper layer rejects via deletes").code(),
+        "board/layer-locked"
+    );
     update_layer(handle, UpdateLayerRequest { id: "F.Cu".to_string(), locked: Some(false), ..Default::default() })
         .expect("the copper layer is unlocked");
 
     assert_eq!(delete_track(handle, "track-1").expect("the track is deleted")["deleted"], "track-1");
     assert_eq!(delete_via(handle, "via-1").expect("the via is deleted")["deleted"], "via-1");
-    assert_eq!(delete_track(handle, "track-1").expect_err("a missing track is reported").code, "object/not-found");
+    assert_eq!(delete_track(handle, "track-1").expect_err("a missing track is reported").code(), "object/not-found");
     close(handle).expect("the board closes");
 }
 
@@ -4359,13 +4362,13 @@ fn tracks_update_in_place_and_validate_requests() {
     assert_eq!(
         update_track(handle, UpdateTrackRequest { id: "track-404".to_string(), width: Some(0.3), ..Default::default() })
             .expect_err("a missing id is reported")
-            .code,
+            .code(),
         "object/not-found"
     );
     assert_eq!(
         update_track(handle, UpdateTrackRequest { id: "track-1".to_string(), ..Default::default() })
             .expect_err("an empty patch is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -4374,7 +4377,7 @@ fn tracks_update_in_place_and_validate_requests() {
             UpdateTrackRequest { id: "track-1".to_string(), net: Some("NOPE".to_string()), ..Default::default() }
         )
         .expect_err("an undeclared net is rejected")
-        .code,
+        .code(),
         "session/argument-invalid"
     );
 
@@ -4383,7 +4386,7 @@ fn tracks_update_in_place_and_validate_requests() {
     assert_eq!(
         update_track(handle, UpdateTrackRequest { id: "track-1".to_string(), width: Some(0.3), ..Default::default() })
             .expect_err("a locked old layer rejects the edit")
-            .code,
+            .code(),
         "board/layer-locked"
     );
     update_layer(handle, UpdateLayerRequest { id: "Inner1".to_string(), locked: Some(false), ..Default::default() })
@@ -4396,7 +4399,7 @@ fn tracks_update_in_place_and_validate_requests() {
             UpdateTrackRequest { id: "track-1".to_string(), layer: Some("B.Cu".to_string()), ..Default::default() }
         )
         .expect_err("a locked target layer rejects the edit")
-        .code,
+        .code(),
         "board/layer-locked"
     );
     close(handle).expect("the board closes");
@@ -4435,31 +4438,31 @@ fn tracks_split_at_a_point_and_validate_the_split_point() {
     assert_eq!(
         split_track(handle, SplitTrackRequest { id: "track-404".to_string(), x: 1.0, y: 0.0 })
             .expect_err("a missing id is reported")
-            .code,
+            .code(),
         "object/not-found"
     );
     assert_eq!(
         split_track(handle, SplitTrackRequest { id: "track-1".to_string(), x: 0.0, y: 0.0 })
             .expect_err("the start endpoint is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
         split_track(handle, SplitTrackRequest { id: "track-1".to_string(), x: 4.0, y: 0.0 })
             .expect_err("the split of the second segment hits an endpoint")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
         split_track(handle, SplitTrackRequest { id: "track-1".to_string(), x: 2.0, y: 1.0 })
             .expect_err("a point off the segment is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
         split_track(handle, SplitTrackRequest { id: "track-1".to_string(), x: f64::NAN, y: 0.0 })
             .expect_err("a non-finite point is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -4468,7 +4471,7 @@ fn tracks_split_at_a_point_and_validate_the_split_point() {
     assert_eq!(
         split_track(handle, SplitTrackRequest { id: "track-1".to_string(), x: 2.0, y: 0.0 })
             .expect_err("a locked layer rejects the split")
-            .code,
+            .code(),
         "board/layer-locked"
     );
     close(handle).expect("the board closes");
@@ -4503,13 +4506,13 @@ fn slots_update_in_place_and_reject_coincident_endpoints() {
     assert_eq!(
         update_slot(handle, UpdateSlotRequest { id: "slot-404".to_string(), width: Some(1.0), ..Default::default() })
             .expect_err("a missing id is reported")
-            .code,
+            .code(),
         "object/not-found"
     );
     assert_eq!(
         update_slot(handle, UpdateSlotRequest { id: "slot-1".to_string(), ..Default::default() })
             .expect_err("an empty patch is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
@@ -4518,19 +4521,19 @@ fn slots_update_in_place_and_reject_coincident_endpoints() {
             UpdateSlotRequest { id: "slot-1".to_string(), net: Some("NOPE".to_string()), ..Default::default() }
         )
         .expect_err("an undeclared net is rejected")
-        .code,
+        .code(),
         "session/argument-invalid"
     );
     assert_eq!(
         update_slot(handle, UpdateSlotRequest { id: "slot-1".to_string(), to: Some([1.0, 1.0]), ..Default::default() })
             .expect_err("coincident endpoints are rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
         update_slot(handle, UpdateSlotRequest { id: "slot-1".to_string(), width: Some(0.0), ..Default::default() })
             .expect_err("a zero width is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -4566,19 +4569,19 @@ fn vias_update_in_place_and_validate_requests() {
     assert_eq!(
         update_via(handle, UpdateViaRequest { id: "via-404".to_string(), drill: Some(0.2), ..Default::default() })
             .expect_err("a missing id is reported")
-            .code,
+            .code(),
         "object/not-found"
     );
     assert_eq!(
         update_via(handle, UpdateViaRequest { id: "via-1".to_string(), ..Default::default() })
             .expect_err("an empty patch is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
     assert_eq!(
         update_via(handle, UpdateViaRequest { id: "via-1".to_string(), net: Some("NOPE".to_string()), ..Default::default() })
             .expect_err("an undeclared net is rejected")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -4587,7 +4590,7 @@ fn vias_update_in_place_and_validate_requests() {
     assert_eq!(
         update_via(handle, UpdateViaRequest { id: "via-1".to_string(), drill: Some(0.2), ..Default::default() })
             .expect_err("a locked layer rejects the edit")
-            .code,
+            .code(),
         "board/layer-locked"
     );
     close(handle).expect("the board closes");
@@ -4598,7 +4601,7 @@ fn outline_validation_and_outside_warnings() {
     let handle = created();
     let invalid = set_outline(handle, SetOutlineRequest { from: [0.0, 0.0], to: [0.0, 80.0] })
         .expect_err("a zero-width outline is rejected");
-    assert_eq!(invalid.code, "session/argument-invalid");
+    assert_eq!(invalid.code(), "session/argument-invalid");
 
     let outline = set_outline(handle, SetOutlineRequest { from: [0.0, 0.0], to: [100.0, 80.0] }).expect("the outline is set");
     assert_eq!(outline["object"]["to"][0], 100.0);
@@ -6458,7 +6461,7 @@ fn png_export_writes_a_valid_deterministic_raster() {
 
     let empty = created();
     let refused = export(empty, "png", &directory.join("empty.png")).expect_err("an empty board is rejected");
-    assert_eq!(refused.code, "format/invalid");
+    assert_eq!(refused.code(), "format/invalid");
     close(empty).expect("the empty board closes");
     close(handle).expect("the board closes");
 }
@@ -6586,7 +6589,7 @@ fn via_spans_reject_invalid_arguments_and_locked_layers() {
         (Some("B.Cu"), Some("F.Cu")),
     ] {
         assert_eq!(
-            add_via(handle, request(from, to)).expect_err("the span is rejected").code,
+            add_via(handle, request(from, to)).expect_err("the span is rejected").code(),
             "session/argument-invalid",
             "{from:?} -> {to:?}"
         );
@@ -6595,11 +6598,11 @@ fn via_spans_reject_invalid_arguments_and_locked_layers() {
     update_layer(handle, UpdateLayerRequest { id: "In1.Cu".to_string(), locked: Some(true), ..Default::default() })
         .expect("the inner layer is locked");
     assert_eq!(
-        add_via(handle, request(Some("F.Cu"), Some("In1.Cu"))).expect_err("a locked span layer is rejected").code,
+        add_via(handle, request(Some("F.Cu"), Some("In1.Cu"))).expect_err("a locked span layer is rejected").code(),
         "board/layer-locked"
     );
     assert_eq!(
-        add_via(handle, request(Some("In1.Cu"), Some("B.Cu"))).expect_err("a locked span layer is rejected").code,
+        add_via(handle, request(Some("In1.Cu"), Some("B.Cu"))).expect_err("a locked span layer is rejected").code(),
         "board/layer-locked"
     );
     add_via(handle, request(None, None)).expect("a through via keeps checking only the outer layers");
@@ -6610,7 +6613,7 @@ fn via_spans_reject_invalid_arguments_and_locked_layers() {
     let blind_id = blind["object"]["id"].as_str().expect("the via id").to_string();
     update_layer(handle, UpdateLayerRequest { id: "In1.Cu".to_string(), locked: Some(true), ..Default::default() })
         .expect("the inner layer is locked");
-    assert_eq!(delete_via(handle, &blind_id).expect_err("a locked span rejects deletes").code, "board/layer-locked");
+    assert_eq!(delete_via(handle, &blind_id).expect_err("a locked span rejects deletes").code(), "board/layer-locked");
     close(handle).expect("the board closes");
 
     let mut board = crafted();
@@ -6629,7 +6632,7 @@ fn via_spans_reject_invalid_arguments_and_locked_layers() {
     let path = directory.join("half-span.opcb");
     fs::write(&path, serde_json::to_string(&Document::new(board)).expect("the document serializes"))
         .expect("the document is written");
-    assert_eq!(open(&path).expect_err("a half span is rejected").code, "format/invalid");
+    assert_eq!(open(&path).expect_err("a half span is rejected").code(), "format/invalid");
 
     let mut reversed = crafted();
     reversed.vias.push(Via {
@@ -6646,7 +6649,7 @@ fn via_spans_reject_invalid_arguments_and_locked_layers() {
     let reversed_path = directory.join("reversed-span.opcb");
     fs::write(&reversed_path, serde_json::to_string(&Document::new(reversed)).expect("the document serializes"))
         .expect("the document is written");
-    assert_eq!(open(&reversed_path).expect_err("a reversed span is rejected").code, "format/invalid");
+    assert_eq!(open(&reversed_path).expect_err("a reversed span is rejected").code(), "format/invalid");
 }
 
 #[test]
@@ -6699,7 +6702,7 @@ fn micro_vias_round_trip_and_reject_illegal_spans() {
             },
         )
         .expect_err("an illegal micro span is rejected");
-        assert_eq!(error.code, "via/micro-span", "{from:?} -> {to:?}");
+        assert_eq!(error.code(), "via/micro-span", "{from:?} -> {to:?}");
     }
 
     assert_eq!(
@@ -6716,7 +6719,7 @@ fn micro_vias_round_trip_and_reject_illegal_spans() {
             },
         )
         .expect_err("only micro is accepted as an explicit type")
-        .code,
+        .code(),
         "session/argument-invalid"
     );
 
@@ -6744,13 +6747,13 @@ fn micro_vias_round_trip_and_reject_illegal_spans() {
     assert_eq!(
         update_via(handle, UpdateViaRequest { id: through_id, kind: Some("micro".to_string()), ..Default::default() })
             .expect_err("a through span cannot become micro")
-            .code,
+            .code(),
         "via/micro-span"
     );
     assert_eq!(
         update_via(handle, UpdateViaRequest { id: blind_id, kind: Some("buried".to_string()), ..Default::default() })
             .expect_err("only micro is accepted as an explicit type")
-            .code,
+            .code(),
         "session/argument-invalid"
     );
 
@@ -7368,7 +7371,7 @@ fn ipc2581_import_rejects_unknown_content() {
     let path = directory.join("board.txt");
     fs::write(&path, "not a board").expect("the fixture is written");
     let error = import(&path).expect_err("unknown content is rejected");
-    assert_eq!(error.code, "format/invalid");
+    assert_eq!(error.code(), "format/invalid");
     assert!(error.message.contains("neither a KiCad PCB, an IPC-2581 document nor a DXF outline"), "{}", error.message);
 }
 
@@ -7436,7 +7439,7 @@ fn differential_pairs_validate_and_persist() {
         },
     )
     .expect_err("a repeated pair is rejected");
-    assert_eq!(duplicate.code, "object/duplicate");
+    assert_eq!(duplicate.code(), "object/duplicate");
 
     let same = add_differential_pair(
         handle,
@@ -7449,7 +7452,7 @@ fn differential_pairs_validate_and_persist() {
         },
     )
     .expect_err("a pair needs two nets");
-    assert_eq!(same.code, "session/argument-invalid");
+    assert_eq!(same.code(), "session/argument-invalid");
 
     let unknown = add_differential_pair(
         handle,
@@ -7462,7 +7465,7 @@ fn differential_pairs_validate_and_persist() {
         },
     )
     .expect_err("an undeclared net is rejected");
-    assert_eq!(unknown.code, "session/argument-invalid");
+    assert_eq!(unknown.code(), "session/argument-invalid");
 
     save(handle, &path, false).expect("the board saves");
     close(handle).expect("the board closes");
@@ -7739,7 +7742,7 @@ fn back_drill_is_validated_exported_and_round_tripped() {
     let zero =
         set_via_back_drill(handle, SetViaBackDrillRequest { id: "via-1".to_string(), depth: Some(0.0), stub: Some(0.1) })
             .expect_err("a zero depth is rejected");
-    assert_eq!(zero.code, "session/argument-invalid");
+    assert_eq!(zero.code(), "session/argument-invalid");
 
     let set = set_via_back_drill(handle, SetViaBackDrillRequest { id: "via-1".to_string(), depth: Some(0.8), stub: Some(0.2) })
         .expect("the through via is back drilled");
@@ -7749,7 +7752,7 @@ fn back_drill_is_validated_exported_and_round_tripped() {
     let blind =
         set_via_back_drill(handle, SetViaBackDrillRequest { id: "via-2".to_string(), depth: Some(0.5), stub: Some(0.1) })
             .expect_err("a blind via cannot be back drilled");
-    assert_eq!(blind.code, "session/argument-invalid");
+    assert_eq!(blind.code(), "session/argument-invalid");
 
     let drill = directory.join("back.drl");
     export(handle, "drl", &drill).expect("the drill file writes");
@@ -7868,7 +7871,7 @@ fn linear_teardrops_materialise_without_drc_false_positives() {
 
     let round = add_teardrops(handle, AddTeardropsRequest { shape: Some("round".to_string()), length: None })
         .expect_err("an unknown teardrop shape is rejected");
-    assert_eq!(round.code, "capability/not-implemented");
+    assert_eq!(round.code(), "capability/not-implemented");
 
     let directory = TempDir::new();
     let path = directory.join("teardrops.opcb");
@@ -8260,7 +8263,7 @@ fn net_lengths_rank_nets_longest_first_read_only_and_deterministically() {
 
     close(handle).expect("the board closes");
     let missing = net_lengths(handle).expect_err("a closed handle is rejected");
-    assert_eq!(missing.code, "board/not-found");
+    assert_eq!(missing.code(), "board/not-found");
 }
 
 #[test]
@@ -8312,7 +8315,7 @@ fn pad_drills_validate_and_survive_save_and_reopen() {
             },
         )
         .expect_err("an invalid drill is rejected");
-        assert_eq!(refused.code, "pad/invalid-drill", "drill {drill} is rejected");
+        assert_eq!(refused.code(), "pad/invalid-drill", "drill {drill} is rejected");
     }
 
     let updated = update_pad(
@@ -8327,13 +8330,13 @@ fn pad_drills_validate_and_survive_save_and_reopen() {
         UpdatePadRequest { footprint: "fp-1".to_string(), number: "1".to_string(), drill: Some(0.9), ..Default::default() },
     )
     .expect_err("a drill must be smaller than the short side");
-    assert_eq!(too_large.code, "pad/invalid-drill");
+    assert_eq!(too_large.code(), "pad/invalid-drill");
     let thin = update_pad(
         handle,
         UpdatePadRequest { footprint: "fp-1".to_string(), number: "1".to_string(), w: Some(0.3), ..Default::default() },
     )
     .expect_err("shrinking the pad below the stored drill is rejected");
-    assert_eq!(thin.code, "pad/invalid-drill");
+    assert_eq!(thin.code(), "pad/invalid-drill");
 
     add_pad(
         handle,
@@ -8776,7 +8779,7 @@ fn fab_manifest_reports_a_missing_outline_and_a_file_name_collision() {
 
     close(handle).expect("the board closes");
     let missing = fab_manifest(handle).expect_err("a closed handle is rejected");
-    assert_eq!(missing.code, "board/not-found");
+    assert_eq!(missing.code(), "board/not-found");
 }
 
 #[test]
@@ -8893,7 +8896,7 @@ fn zone_audit_separates_connected_isolated_and_unassigned_pours() {
 
     close(handle).expect("the board closes");
     let missing = zone_audit(handle).expect_err("a closed handle is rejected");
-    assert_eq!(missing.code, "board/not-found");
+    assert_eq!(missing.code(), "board/not-found");
 }
 
 #[test]
@@ -8987,7 +8990,7 @@ fn net_audit_reports_class_targets_widths_and_clearance_pairs() {
 
     close(handle).expect("the board closes");
     let missing = net_audit(handle).expect_err("a closed handle is rejected");
-    assert_eq!(missing.code, "board/not-found");
+    assert_eq!(missing.code(), "board/not-found");
 }
 
 #[test]
@@ -9078,7 +9081,7 @@ fn testpoint_coverage_classifies_covered_uncovered_and_unconnected_nets() {
 
     close(handle).expect("the board closes");
     let missing = testpoint_coverage(handle).expect_err("a closed handle is rejected");
-    assert_eq!(missing.code, "board/not-found");
+    assert_eq!(missing.code(), "board/not-found");
 }
 
 #[test]
@@ -9107,7 +9110,7 @@ fn empty_board_exports_every_supported_format_without_panic() {
         let result = export(handle, format, &target);
         if matches!(format, "gbr" | "png" | "dxf") {
             let error = result.expect_err("`{format}` should need an outline");
-            assert_eq!(error.code, "format/invalid", "{format} error code");
+            assert_eq!(error.code(), "format/invalid", "{format} error code");
         }
         else {
             let report = result.unwrap_or_else(|error| panic!("`{format}` failed: {}", error.message));
@@ -9379,7 +9382,7 @@ fn gerber_rejects_coordinates_beyond_its_declared_format() {
     let directory = TempDir::new();
     let gbr = directory.join("gerber");
     let error = export(handle, "gbr", &gbr).expect_err("coordinates beyond 4.6 must fail instead of misparsing");
-    assert_eq!(error.code, "format/invalid", "the error names the format");
+    assert_eq!(error.code(), "format/invalid", "the error names the format");
     assert!(error.message.contains("4.6"), "the error explains the declared format; got {}", error.message);
     assert!(!gbr.join("F_Cu.gbr").exists(), "no layer file is written for a rejected export");
     close(handle).expect("the board closes");

@@ -17,7 +17,7 @@ use boost_session::History;
 use serde_json::Value;
 
 use crate::{
-    ServiceError,
+    ServiceError, ServiceErrorCode,
     board::{Board, summary},
 };
 
@@ -103,7 +103,7 @@ pub(crate) fn undo(handle: u64) -> Result<(), ServiceError> {
     let current = entry.board.clone();
     let Some(mut snapshot) = entry.history.undo(current)
     else {
-        return Err(ServiceError::new("board/history-empty", "there is no earlier revision to restore"));
+        return Err(ServiceError::new(ServiceErrorCode::BoardHistoryEmpty, "there is no earlier revision to restore"));
     };
     snapshot.revision = entry.board.revision + 1;
     entry.board = snapshot;
@@ -117,7 +117,7 @@ pub(crate) fn redo(handle: u64) -> Result<(), ServiceError> {
     let current = entry.board.clone();
     let Some(mut snapshot) = entry.history.redo(current)
     else {
-        return Err(ServiceError::new("board/history-empty", "there is no later revision to restore"));
+        return Err(ServiceError::new(ServiceErrorCode::BoardHistoryEmpty, "there is no later revision to restore"));
     };
     snapshot.revision = entry.board.revision + 1;
     entry.board = snapshot;
@@ -140,5 +140,5 @@ pub(crate) fn remove(handle: u64) -> Result<(), ServiceError> {
 }
 
 fn not_found(handle: u64) -> ServiceError {
-    ServiceError::new("board/not-found", format!("no open board has handle {handle}"))
+    ServiceError::new(ServiceErrorCode::BoardNotFound, format!("no open board has handle {handle}"))
 }

@@ -20,7 +20,7 @@ use std::{
     time::Instant,
 };
 
-use open_pcb_model::{CreateRequest, ServiceError};
+use open_pcb_model::{CreateRequest, ServiceError, ServiceErrorCode};
 use serde_json::{Value, json};
 use wae::{
     CallContext, Error, JsValue, Result, function, optional_string_prop, register_module,
@@ -28,7 +28,7 @@ use wae::{
 };
 
 fn fail(error: ServiceError) -> Error {
-    Error::new(format!("{}: {}", error.code, error.message))
+    Error::new(format!("{}: {}", error.code(), error.message))
 }
 
 fn argument(ctx: &CallContext, index: usize) -> Result<JsValue> {
@@ -937,7 +937,7 @@ impl IpcHandler for BoardIpcHandler {
             "capabilities" => reply(id, "capabilitiesResult", json!({ "capabilities": open_pcb_model::capabilities() })),
             other if other.starts_with("board.") => match board_rpc(other, &value) {
                 Ok(result) => reply(id, "boardResult", result),
-                Err(error) => failure(id, "error", format!("{}: {}", error.code, error.message)),
+                Err(error) => failure(id, "error", format!("{}: {}", error.code(), error.message)),
             },
             _ => IpcOutcome::Ignored,
         }
@@ -1310,9 +1310,10 @@ fn board_rpc(kind: &str, value: &Value) -> std::result::Result<Value, ServiceErr
             let summary = open_pcb_model::list_board(handle)?;
             Ok(json!({ "board": summary }))
         }
-        other => {
-            Err(ServiceError::new("capability/not-implemented", format!("`{other}` is not a board request this build answers")))
-        }
+        other => Err(ServiceError::new(
+            ServiceErrorCode::CapabilityNotImplemented,
+            format!("`{other}` is not a board request this build answers"),
+        )),
     }
 }
 
@@ -1320,14 +1321,14 @@ fn rpc_handle(value: &Value) -> std::result::Result<u64, ServiceError> {
     value
         .get("handle")
         .and_then(Value::as_u64)
-        .ok_or_else(|| ServiceError::new("session/argument-invalid", "`handle` must be a non-negative integer"))
+        .ok_or_else(|| ServiceError::new(ServiceErrorCode::SessionArgumentInvalid, "`handle` must be a non-negative integer"))
 }
 
 fn rpc_text<'a>(value: &'a Value, key: &str) -> std::result::Result<&'a str, ServiceError> {
     value
         .get(key)
         .and_then(Value::as_str)
-        .ok_or_else(|| ServiceError::new("session/argument-invalid", format!("`{key}` must be a string")))
+        .ok_or_else(|| ServiceError::new(ServiceErrorCode::SessionArgumentInvalid, format!("`{key}` must be a string")))
 }
 
 fn rpc_request(value: &Value) -> Value {
@@ -1335,7 +1336,7 @@ fn rpc_request(value: &Value) -> Value {
 }
 
 fn argument_error(error: serde_json::Error) -> ServiceError {
-    ServiceError::new("session/argument-invalid", error.to_string())
+    ServiceError::new(ServiceErrorCode::SessionArgumentInvalid, error.to_string())
 }
 
 fn reply(id: Value, kind: &str, payload: Value) -> IpcOutcome {

@@ -127,25 +127,92 @@ const EXPORT_TARGETS: &[&str] = &[
 /// Formats this build can read into the native document.
 const SUPPORTED_IMPORTS: &[&str] = &["kicad_pcb", "ipc2581", "dxf"];
 
+/// Stable failure code of one board operation.
+///
+/// The variant is the only accepted source of a [`ServiceError`] code; each
+/// variant maps to one literal string that callers compare and localize around.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServiceErrorCode {
+    /// `format/invalid`
+    FormatInvalid,
+    /// `format/unsupported-version`
+    FormatUnsupportedVersion,
+    /// `session/argument-invalid`
+    SessionArgumentInvalid,
+    /// `capability/not-implemented`
+    CapabilityNotImplemented,
+    /// `object/not-found`
+    ObjectNotFound,
+    /// `object/duplicate`
+    ObjectDuplicate,
+    /// `board/not-found`
+    BoardNotFound,
+    /// `board/history-empty`
+    BoardHistoryEmpty,
+    /// `board/layer-locked`
+    BoardLayerLocked,
+    /// `pad/invalid-drill`
+    PadInvalidDrill,
+    /// `via/micro-span`
+    ViaMicroSpan,
+}
+
+impl ServiceErrorCode {
+    /// Stable, comparable code string.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::FormatInvalid => "format/invalid",
+            Self::FormatUnsupportedVersion => "format/unsupported-version",
+            Self::SessionArgumentInvalid => "session/argument-invalid",
+            Self::CapabilityNotImplemented => "capability/not-implemented",
+            Self::ObjectNotFound => "object/not-found",
+            Self::ObjectDuplicate => "object/duplicate",
+            Self::BoardNotFound => "board/not-found",
+            Self::BoardHistoryEmpty => "board/history-empty",
+            Self::BoardLayerLocked => "board/layer-locked",
+            Self::PadInvalidDrill => "pad/invalid-drill",
+            Self::ViaMicroSpan => "via/micro-span",
+        }
+    }
+}
+
 /// Stable failure of one board operation.
 #[derive(Debug)]
 pub struct ServiceError {
     /// Stable, comparable code.
-    pub code: String,
+    code: ServiceErrorCode,
     /// Human-readable message; never carries binary payloads.
     pub message: String,
 }
 
 impl ServiceError {
-    /// Builds a failure from a stable code and a message.
-    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { code: code.into(), message: message.into() }
+    /// Builds a failure from a stable code variant and a message.
+    pub fn new(code: ServiceErrorCode, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
+
+    /// Stable, comparable code string.
+    pub fn code(&self) -> &'static str {
+        self.code.code()
+    }
+}
+
+impl serde::Serialize for ServiceError {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        use serde::ser::SerializeStruct;
+        let mut state = serializer.serialize_struct("ServiceError", 2)?;
+        state.serialize_field("code", self.code())?;
+        state.serialize_field("message", &self.message)?;
+        state.end()
     }
 }
 
 impl std::fmt::Display for ServiceError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}: {}", self.code, self.message)
+        write!(formatter, "{}: {}", self.code(), self.message)
     }
 }
 
@@ -162,12 +229,12 @@ pub struct CreateRequest {
 
 /// Builds a `format/invalid` failure.
 pub(crate) fn invalid(message: impl Into<String>) -> ServiceError {
-    ServiceError::new("format/invalid", message)
+    ServiceError::new(ServiceErrorCode::FormatInvalid, message)
 }
 
 /// Builds a `session/argument-invalid` failure.
 pub(crate) fn argument(message: impl Into<String>) -> ServiceError {
-    ServiceError::new("session/argument-invalid", message)
+    ServiceError::new(ServiceErrorCode::SessionArgumentInvalid, message)
 }
 
 /// What this build can actually do.
@@ -290,7 +357,7 @@ pub fn open(path: &Path) -> Result<Value, ServiceError> {
     }
     if document.version != DOCUMENT_VERSION {
         return Err(ServiceError::new(
-            "format/unsupported-version",
+            ServiceErrorCode::FormatUnsupportedVersion,
             format!(
                 "`{}` uses document version {}; this build reads version {DOCUMENT_VERSION}",
                 path.display(),
@@ -413,7 +480,7 @@ pub fn render(handle: u64, format: &str) -> Result<Value, ServiceError> {
             }))
         })?,
         other => Err(ServiceError::new(
-            "capability/not-implemented",
+            ServiceErrorCode::CapabilityNotImplemented,
             format!("`{other}` preview rendering is not implemented; use `export` to write `{other}`"),
         )),
     }
@@ -1302,4 +1369,37 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<u64, ServiceErro
     boost_session::save_atomic(&target, bytes)
         .map_err(|error| invalid(format!("cannot write `{}`: {error}", target.display())))?;
     Ok(bytes.len() as u64)
+}
+
+#[cfg(test)]
+mod service_error_contract {
+    use super::{ServiceError, ServiceErrorCode};
+
+    #[test]
+    fn every_variant_keeps_its_literal_code() {
+        let cases = [
+            (ServiceErrorCode::FormatInvalid, "format/invalid"),
+            (ServiceErrorCode::FormatUnsupportedVersion, "format/unsupported-version"),
+            (ServiceErrorCode::SessionArgumentInvalid, "session/argument-invalid"),
+            (ServiceErrorCode::CapabilityNotImplemented, "capability/not-implemented"),
+            (ServiceErrorCode::ObjectNotFound, "object/not-found"),
+            (ServiceErrorCode::ObjectDuplicate, "object/duplicate"),
+            (ServiceErrorCode::BoardNotFound, "board/not-found"),
+            (ServiceErrorCode::BoardHistoryEmpty, "board/history-empty"),
+            (ServiceErrorCode::BoardLayerLocked, "board/layer-locked"),
+            (ServiceErrorCode::PadInvalidDrill, "pad/invalid-drill"),
+            (ServiceErrorCode::ViaMicroSpan, "via/micro-span"),
+        ];
+        for (variant, code) in cases {
+            assert_eq!(variant.code(), code);
+            assert_eq!(ServiceError::new(variant, "message").code(), code);
+        }
+    }
+
+    #[test]
+    fn serialization_keeps_the_code_and_message_shape() {
+        let error = ServiceError::new(ServiceErrorCode::ObjectNotFound, "no such object");
+        let value = serde_json::to_value(&error).expect("a service error serializes");
+        assert_eq!(value, serde_json::json!({ "code": "object/not-found", "message": "no such object" }));
+    }
 }

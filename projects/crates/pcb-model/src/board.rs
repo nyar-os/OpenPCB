@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::ServiceError;
+use crate::{ServiceError, ServiceErrorCode};
 
 /// Tag written to every native document.
 pub(crate) const DOCUMENT_FORMAT: &str = "open-pcb-board";
@@ -768,7 +768,7 @@ impl Board {
             && template != "blank"
         {
             return Err(ServiceError::new(
-                "capability/not-implemented",
+                ServiceErrorCode::CapabilityNotImplemented,
                 format!("template `{template}` is not implemented; only `blank` starts a board"),
             ));
         }
@@ -1019,7 +1019,7 @@ impl Board {
             .footprints
             .iter()
             .position(|footprint| footprint.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no footprint with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no footprint with id `{id}`")))?;
         self.editable_layer(&self.footprints[index].layer)?;
         let removed = self.footprints.remove(index);
         let prefix = format!("{}:", removed.id);
@@ -1030,11 +1030,9 @@ impl Board {
 
     /// Moves one footprint and returns its public object shape.
     pub(crate) fn move_footprint(&mut self, request: MoveFootprintRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .footprints
-            .iter()
-            .position(|footprint| footprint.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no footprint with id `{}`", request.id)))?;
+        let index = self.footprints.iter().position(|footprint| footprint.id == request.id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no footprint with id `{}`", request.id))
+        })?;
         self.editable_layer(&self.footprints[index].layer)?;
         if let Some(layer) = request.layer.as_deref() {
             self.editable_layer(layer)?;
@@ -1061,11 +1059,9 @@ impl Board {
 
     /// Updates the value or package of one footprint.
     pub(crate) fn update_footprint(&mut self, request: UpdateFootprintRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .footprints
-            .iter()
-            .position(|footprint| footprint.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no footprint with id `{}`", request.id)))?;
+        let index = self.footprints.iter().position(|footprint| footprint.id == request.id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no footprint with id `{}`", request.id))
+        })?;
         self.editable_layer(&self.footprints[index].layer)?;
         if request.value.is_none() && request.footprint.is_none() {
             return Err(crate::argument("an update needs `value` or `footprint`"));
@@ -1083,17 +1079,16 @@ impl Board {
 
     /// Adds one pad to a footprint and returns its public shape.
     pub(crate) fn add_pad(&mut self, request: AddPadRequest) -> Result<Value, ServiceError> {
-        let index =
-            self.footprints.iter().position(|footprint| footprint.id == request.footprint).ok_or_else(|| {
-                ServiceError::new("object/not-found", format!("no footprint with id `{}`", request.footprint))
-            })?;
+        let index = self.footprints.iter().position(|footprint| footprint.id == request.footprint).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no footprint with id `{}`", request.footprint))
+        })?;
         self.editable_layer(&self.footprints[index].layer)?;
         if request.number.trim().is_empty() {
             return Err(crate::argument("a pad needs a non-empty `number`"));
         }
         if self.footprints[index].pads.iter().any(|pad| pad.number == request.number) {
             return Err(ServiceError::new(
-                "object/duplicate",
+                ServiceErrorCode::ObjectDuplicate,
                 format!("pad `{}` already exists on footprint `{}`", request.number, self.footprints[index].ref_),
             ));
         }
@@ -1114,13 +1109,13 @@ impl Board {
     pub(crate) fn update_pad(&mut self, request: UpdatePadRequest) -> Result<Value, ServiceError> {
         let footprint_index =
             self.footprints.iter().position(|footprint| footprint.id == request.footprint).ok_or_else(|| {
-                ServiceError::new("object/not-found", format!("no footprint with id `{}`", request.footprint))
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no footprint with id `{}`", request.footprint))
             })?;
         self.editable_layer(&self.footprints[footprint_index].layer)?;
         let pad_index =
             self.footprints[footprint_index].pads.iter().position(|pad| pad.number == request.number).ok_or_else(|| {
                 ServiceError::new(
-                    "object/not-found",
+                    ServiceErrorCode::ObjectNotFound,
                     format!("no pad `{}` on footprint `{}`", request.number, self.footprints[footprint_index].ref_),
                 )
             })?;
@@ -1169,13 +1164,13 @@ impl Board {
     pub(crate) fn delete_pad(&mut self, request: DeletePadRequest) -> Result<String, ServiceError> {
         let footprint_index =
             self.footprints.iter().position(|footprint| footprint.id == request.footprint).ok_or_else(|| {
-                ServiceError::new("object/not-found", format!("no footprint with id `{}`", request.footprint))
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no footprint with id `{}`", request.footprint))
             })?;
         self.editable_layer(&self.footprints[footprint_index].layer)?;
         let pad_index =
             self.footprints[footprint_index].pads.iter().position(|pad| pad.number == request.number).ok_or_else(|| {
                 ServiceError::new(
-                    "object/not-found",
+                    ServiceErrorCode::ObjectNotFound,
                     format!("no pad `{}` on footprint `{}`", request.number, self.footprints[footprint_index].ref_),
                 )
             })?;
@@ -1208,11 +1203,10 @@ impl Board {
 
     /// Updates the net, layer, width or endpoints of one track and returns its public shape.
     pub(crate) fn update_track(&mut self, request: UpdateTrackRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .tracks
-            .iter()
-            .position(|track| track.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no track with id `{}`", request.id)))?;
+        let index =
+            self.tracks.iter().position(|track| track.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no track with id `{}`", request.id))
+            })?;
         self.editable_layer(&self.tracks[index].layer)?;
         let layer = match request.layer {
             Some(layer) => {
@@ -1260,11 +1254,10 @@ impl Board {
     /// teardrop marker are copied, so the split is one revision and one undo
     /// step. A point at an endpoint or off the segment is rejected.
     pub(crate) fn split_track(&mut self, request: SplitTrackRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .tracks
-            .iter()
-            .position(|track| track.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no track with id `{}`", request.id)))?;
+        let index =
+            self.tracks.iter().position(|track| track.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no track with id `{}`", request.id))
+            })?;
         self.editable_layer(&self.tracks[index].layer)?;
         let x = finite(request.x, "x")?;
         let y = finite(request.y, "y")?;
@@ -1310,7 +1303,7 @@ impl Board {
             request.shape.as_deref().map(str::trim).filter(|shape| !shape.is_empty()).unwrap_or("linear").to_ascii_lowercase();
         if shape != "linear" && shape != "arc" {
             return Err(ServiceError::new(
-                "capability/not-implemented",
+                ServiceErrorCode::CapabilityNotImplemented,
                 format!("teardrop shape `{shape}` is not implemented; only `linear` and `arc` are"),
             ));
         }
@@ -1428,7 +1421,7 @@ impl Board {
             .tracks
             .iter()
             .position(|track| track.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no track with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no track with id `{id}`")))?;
         self.editable_layer(&self.tracks[index].layer)?;
         let removed = self.tracks.remove(index);
         self.revision += 1;
@@ -1490,7 +1483,7 @@ impl Board {
         };
         if micro && !(high == low + 1 && (low == 0 || high + 1 == stack.len())) {
             return Err(ServiceError::new(
-                "via/micro-span",
+                ServiceErrorCode::ViaMicroSpan,
                 "a micro via must span two adjacent copper layers with one outer layer",
             ));
         }
@@ -1503,7 +1496,7 @@ impl Board {
         drop(stack);
         for id in &span {
             if self.layer(id).is_some_and(|layer| layer.locked) {
-                return Err(ServiceError::new("board/layer-locked", format!("layer `{id}` is locked")));
+                return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{id}` is locked")));
             }
         }
         let net = self.declared_net(request.net.as_deref())?;
@@ -1524,11 +1517,10 @@ impl Board {
     /// `kind: "micro"` marks the via as a micro via; its existing span must
     /// already bridge two adjacent copper layers with one outer layer.
     pub(crate) fn update_via(&mut self, request: UpdateViaRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .vias
-            .iter()
-            .position(|via| via.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no via with id `{}`", request.id)))?;
+        let index =
+            self.vias.iter().position(|via| via.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no via with id `{}`", request.id))
+            })?;
         self.editable_via(&self.vias[index])?;
         let micro = match request.kind.as_deref() {
             None => None,
@@ -1549,7 +1541,7 @@ impl Board {
         }
         if micro.is_some() && !self.micro_span(self.vias[index].from_layer.as_deref(), self.vias[index].to_layer.as_deref()) {
             return Err(ServiceError::new(
-                "via/micro-span",
+                ServiceErrorCode::ViaMicroSpan,
                 "a micro via must span two adjacent copper layers with one outer layer",
             ));
         }
@@ -1605,7 +1597,7 @@ impl Board {
         };
         for layer in ["F.Cu", "B.Cu"] {
             if self.layer(layer).is_some_and(|entry| entry.locked) {
-                return Err(ServiceError::new("board/layer-locked", format!("layer `{layer}` is locked")));
+                return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{layer}` is locked")));
             }
         }
         let width = (outline.to[0] - outline.from[0]) - inset * 2.0;
@@ -1658,7 +1650,7 @@ impl Board {
             .vias
             .iter()
             .position(|via| via.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no via with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no via with id `{id}`")))?;
         let via = self.vias[index].clone();
         self.editable_via(&via)?;
         let removed = self.vias.remove(index);
@@ -1682,7 +1674,7 @@ impl Board {
         }
         for layer in self.layers.iter().filter(|layer| layer.kind == LayerKind::Copper) {
             if layer.locked {
-                return Err(ServiceError::new("board/layer-locked", format!("layer `{}` is locked", layer.id)));
+                return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{}` is locked", layer.id)));
             }
         }
         let id = format!("slot-{}", self.next_slot);
@@ -1702,14 +1694,13 @@ impl Board {
     /// required, the endpoints must still differ and a rejected request leaves
     /// the board untouched.
     pub(crate) fn update_slot(&mut self, request: UpdateSlotRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .slots
-            .iter()
-            .position(|slot| slot.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no slot with id `{}`", request.id)))?;
+        let index =
+            self.slots.iter().position(|slot| slot.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no slot with id `{}`", request.id))
+            })?;
         for layer in self.layers.iter().filter(|layer| layer.kind == LayerKind::Copper) {
             if layer.locked {
-                return Err(ServiceError::new("board/layer-locked", format!("layer `{}` is locked", layer.id)));
+                return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{}` is locked", layer.id)));
             }
         }
         if request.net.is_none() && request.from.is_none() && request.to.is_none() && request.width.is_none() {
@@ -1744,10 +1735,10 @@ impl Board {
             .slots
             .iter()
             .position(|slot| slot.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no slot with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no slot with id `{id}`")))?;
         for layer in self.layers.iter().filter(|layer| layer.kind == LayerKind::Copper) {
             if layer.locked {
-                return Err(ServiceError::new("board/layer-locked", format!("layer `{}` is locked", layer.id)));
+                return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{}` is locked", layer.id)));
             }
         }
         let removed = self.slots.remove(index);
@@ -1757,11 +1748,10 @@ impl Board {
 
     /// Sets or updates the back-drill depth and remaining stub of one through via.
     pub(crate) fn set_via_back_drill(&mut self, request: SetViaBackDrillRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .vias
-            .iter()
-            .position(|via| via.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no via with id `{}`", request.id)))?;
+        let index =
+            self.vias.iter().position(|via| via.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no via with id `{}`", request.id))
+            })?;
         let via = self.vias[index].clone();
         self.editable_via(&via)?;
         if request.depth.is_none() && request.stub.is_none() {
@@ -1814,11 +1804,10 @@ impl Board {
 
     /// Renames or reconfigures one layer, updating every object that names it.
     pub(crate) fn update_layer(&mut self, request: UpdateLayerRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .layers
-            .iter()
-            .position(|layer| layer.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no layer with id `{}`", request.id)))?;
+        let index =
+            self.layers.iter().position(|layer| layer.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no layer with id `{}`", request.id))
+            })?;
         if request.name.is_none()
             && request.color.is_none()
             && request.kind.is_none()
@@ -1986,11 +1975,10 @@ impl Board {
     /// hatch parameters, and a `grid` update keeps the stored spacing or width
     /// unless the request replaces them.
     pub(crate) fn update_zone(&mut self, request: UpdateZoneRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .zones
-            .iter()
-            .position(|zone| zone.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no zone with id `{}`", request.id)))?;
+        let index =
+            self.zones.iter().position(|zone| zone.id == request.id).ok_or_else(|| {
+                ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no zone with id `{}`", request.id))
+            })?;
         self.editable_layer(&self.zones[index].layer)?;
         let layer = match request.layer {
             Some(layer) => {
@@ -2058,7 +2046,7 @@ impl Board {
             .zones
             .iter()
             .position(|zone| zone.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no zone with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no zone with id `{id}`")))?;
         self.editable_layer(&self.zones[index].layer)?;
         let removed = self.zones.remove(index);
         self.revision += 1;
@@ -2093,11 +2081,9 @@ impl Board {
 
     /// Updates the content, layer, position or metrics of one text item.
     pub(crate) fn update_text(&mut self, request: UpdateTextRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .texts
-            .iter()
-            .position(|item| item.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no text item with id `{}`", request.id)))?;
+        let index = self.texts.iter().position(|item| item.id == request.id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no text item with id `{}`", request.id))
+        })?;
         self.editable_layer(&self.texts[index].layer)?;
         let layer = match request.layer {
             Some(layer) => {
@@ -2157,7 +2143,7 @@ impl Board {
             .texts
             .iter()
             .position(|item| item.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no text item with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no text item with id `{id}`")))?;
         self.editable_layer(&self.texts[index].layer)?;
         let removed = self.texts.remove(index);
         self.revision += 1;
@@ -2199,7 +2185,7 @@ impl Board {
             .keepouts
             .iter()
             .position(|keepout| keepout.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no keepout with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no keepout with id `{id}`")))?;
         if self.keepouts[index].layer != "*" {
             self.editable_layer(&self.keepouts[index].layer)?;
         }
@@ -2212,11 +2198,9 @@ impl Board {
     ///
     /// The region keeps its id, so existing checks and reports stay valid.
     pub(crate) fn update_keepout(&mut self, request: UpdateKeepoutRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .keepouts
-            .iter()
-            .position(|keepout| keepout.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no keepout with id `{}`", request.id)))?;
+        let index = self.keepouts.iter().position(|keepout| keepout.id == request.id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no keepout with id `{}`", request.id))
+        })?;
         if self.keepouts[index].layer != "*" {
             self.editable_layer(&self.keepouts[index].layer)?;
         }
@@ -2339,11 +2323,9 @@ impl Board {
     /// flag this surface does not have. Net membership is stored on the class
     /// itself, so a rename keeps every assignment.
     pub(crate) fn update_net_class(&mut self, request: UpdateNetClassRequest) -> Result<Value, ServiceError> {
-        let index = self
-            .net_classes
-            .iter()
-            .position(|class| class.id == request.id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no net class with id `{}`", request.id)))?;
+        let index = self.net_classes.iter().position(|class| class.id == request.id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no net class with id `{}`", request.id))
+        })?;
         if request.name.is_none()
             && request.width.is_none()
             && request.clearance.is_none()
@@ -2396,7 +2378,7 @@ impl Board {
             .net_classes
             .iter()
             .position(|class| class.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no net class with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no net class with id `{id}`")))?;
         let removed = self.net_classes.remove(index);
         self.revision += 1;
         Ok(removed.id)
@@ -2412,14 +2394,15 @@ impl Board {
             return Err(crate::argument("a net class assignment needs a non-empty `net`"));
         }
         if self.net(net).is_none() {
-            return Err(ServiceError::new("object/not-found", format!("net `{net}` is not declared on this board")));
+            return Err(ServiceError::new(
+                ServiceErrorCode::ObjectNotFound,
+                format!("net `{net}` is not declared on this board"),
+            ));
         }
         let class = request.class.trim();
-        let index = self
-            .net_classes
-            .iter()
-            .position(|entry| entry.id == class || entry.name == class)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no net class with id or name `{class}`")))?;
+        let index = self.net_classes.iter().position(|entry| entry.id == class || entry.name == class).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no net class with id or name `{class}`"))
+        })?;
         for entry in &mut self.net_classes {
             entry.nets.retain(|name| name != net);
         }
@@ -2449,7 +2432,7 @@ impl Board {
         }
         let resolved = self.resolve_test_point(target).ok_or_else(|| {
             ServiceError::new(
-                "object/not-found",
+                ServiceErrorCode::ObjectNotFound,
                 format!("no pad key `footprint-id:pad-number` or via id `{target}` exists on this board"),
             )
         })?;
@@ -2476,7 +2459,7 @@ impl Board {
             .test_points
             .iter()
             .position(|point| point.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no test point with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no test point with id `{id}`")))?;
         let removed = self.test_points.remove(index);
         self.revision += 1;
         Ok(removed.id)
@@ -2572,7 +2555,7 @@ impl Board {
             .fiducials
             .iter()
             .position(|fiducial| fiducial.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no fiducial with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no fiducial with id `{id}`")))?;
         let removed = self.fiducials.remove(index);
         self.revision += 1;
         Ok(removed.id)
@@ -2764,7 +2747,7 @@ impl Board {
         }
         if self.differential_pairs.iter().any(|pair| pair.positive == positive_net && pair.negative == negative_net) {
             return Err(ServiceError::new(
-                "object/duplicate",
+                ServiceErrorCode::ObjectDuplicate,
                 format!("differential pair `{positive_net}`/`{negative_net}` is already declared"),
             ));
         }
@@ -2792,11 +2775,9 @@ impl Board {
 
     /// Removes one differential pair by id and returns the removed id.
     pub(crate) fn delete_differential_pair(&mut self, id: &str) -> Result<String, ServiceError> {
-        let index = self
-            .differential_pairs
-            .iter()
-            .position(|pair| pair.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no differential pair with id `{id}`")))?;
+        let index = self.differential_pairs.iter().position(|pair| pair.id == id).ok_or_else(|| {
+            ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no differential pair with id `{id}`"))
+        })?;
         let removed = self.differential_pairs.remove(index);
         self.revision += 1;
         Ok(removed.id)
@@ -2819,7 +2800,10 @@ impl Board {
         };
         if self.waivers.iter().any(|waiver| waiver.code == code && waiver.object == object) {
             let scope = object.as_deref().map_or("every object".to_string(), |object| format!("object `{object}`"));
-            return Err(ServiceError::new("object/duplicate", format!("a waiver for `{code}` on {scope} already exists")));
+            return Err(ServiceError::new(
+                ServiceErrorCode::ObjectDuplicate,
+                format!("a waiver for `{code}` on {scope} already exists"),
+            ));
         }
         let reason = request.reason.map(|reason| reason.trim().to_string()).filter(|reason| !reason.is_empty());
         let id = format!("waiver-{}", self.next_waiver);
@@ -2837,7 +2821,7 @@ impl Board {
             .waivers
             .iter()
             .position(|waiver| waiver.id == id)
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no waiver with id `{id}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no waiver with id `{id}`")))?;
         let removed = self.waivers.remove(index);
         self.revision += 1;
         Ok(removed.id)
@@ -2863,7 +2847,7 @@ impl Board {
         let removed = self
             .severity_overrides
             .remove(code.trim())
-            .ok_or_else(|| ServiceError::new("object/not-found", format!("no severity override for `{code}`")))?;
+            .ok_or_else(|| ServiceError::new(ServiceErrorCode::ObjectNotFound, format!("no severity override for `{code}`")))?;
         self.revision += 1;
         Ok(json!({ "code": code.trim(), "severity": removed }))
     }
@@ -2895,7 +2879,7 @@ impl Board {
     fn editable_layer(&self, id: &str) -> Result<(), ServiceError> {
         let layer = self.layer(id).ok_or_else(|| crate::argument(format!("layer `{id}` is not declared on this board")))?;
         if layer.locked {
-            return Err(ServiceError::new("board/layer-locked", format!("layer `{id}` is locked")));
+            return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{id}` is locked")));
         }
         Ok(())
     }
@@ -2925,7 +2909,7 @@ impl Board {
         };
         for id in ids {
             if self.layer(&id).is_some_and(|layer| layer.locked) {
-                return Err(ServiceError::new("board/layer-locked", format!("layer `{id}` is locked")));
+                return Err(ServiceError::new(ServiceErrorCode::BoardLayerLocked, format!("layer `{id}` is locked")));
             }
         }
         Ok(())
@@ -2938,7 +2922,10 @@ impl Board {
             Some(name) if name.trim().is_empty() => Err(crate::argument("a net name must not be empty")),
             Some(name) => {
                 if self.net(name).is_none() {
-                    return Err(ServiceError::new("object/not-found", format!("net `{name}` is not declared on this board")));
+                    return Err(ServiceError::new(
+                        ServiceErrorCode::ObjectNotFound,
+                        format!("net `{name}` is not declared on this board"),
+                    ));
                 }
                 Ok(Some(name.to_string()))
             }
@@ -3180,12 +3167,15 @@ fn positive(value: f64, field: &str) -> Result<f64, ServiceError> {
 fn pad_drill(value: f64, w: f64, h: f64, number: &str) -> Result<f64, ServiceError> {
     let label = format!("pad `{number}` drill");
     if !value.is_finite() || value <= 0.0 {
-        return Err(ServiceError::new("pad/invalid-drill", format!("`{label}` must be a finite number greater than zero")));
+        return Err(ServiceError::new(
+            ServiceErrorCode::PadInvalidDrill,
+            format!("`{label}` must be a finite number greater than zero"),
+        ));
     }
     let short = w.min(h);
     if value >= short {
         return Err(ServiceError::new(
-            "pad/invalid-drill",
+            ServiceErrorCode::PadInvalidDrill,
             format!("`{label}` must be smaller than the pad's short side {short}"),
         ));
     }
@@ -3318,7 +3308,7 @@ pub(crate) fn validate(board: &Board) -> Result<(), ServiceError> {
                 let short = pad.w.min(pad.h);
                 if !drill.is_finite() || drill <= 0.0 || drill >= short {
                     return Err(ServiceError::new(
-                        "pad/invalid-drill",
+                        ServiceErrorCode::PadInvalidDrill,
                         format!(
                             "pad `{}` of `{}` has drill {drill}; it must be positive and smaller than the short side {short}",
                             pad.number, footprint.ref_
@@ -3390,7 +3380,7 @@ pub(crate) fn validate(board: &Board) -> Result<(), ServiceError> {
         }
         if via.micro && !board.micro_span(via.from_layer.as_deref(), via.to_layer.as_deref()) {
             return Err(ServiceError::new(
-                "via/micro-span",
+                ServiceErrorCode::ViaMicroSpan,
                 format!("via `{}` is a micro via but does not span two adjacent copper layers with one outer layer", via.id),
             ));
         }

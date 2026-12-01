@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path};
 use document_drawing::{Color, Drawing, Element, Point as DrawPoint, Shape, Size, Style};
 use serde_json::{Value, json};
 
-use crate::{ServiceError, board::Board};
+use crate::{ServiceError, ServiceErrorCode, board::Board};
 
 /// Formats this build can write.
 pub(crate) const SUPPORTED_EXPORTS: &[&str] = &[
@@ -398,7 +398,7 @@ pub(crate) fn run(board: &Board, format: &str, path: &Path) -> Result<Value, Ser
         "ipc2581" => crate::ipc2581::write(board).into_bytes(),
         other => {
             return Err(ServiceError::new(
-                "capability/not-implemented",
+                ServiceErrorCode::CapabilityNotImplemented,
                 format!("`{other}` export is declared but not implemented"),
             ));
         }
